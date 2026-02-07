@@ -1,0 +1,17 @@
+{
+  "name": "petpawnew",
+  "version": "1.0.0",
+  "description": "Pet Paw - Petshop & Grooming",
+  "main": "index.html",
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "vercel build"
+  },
+  "dependencies": {
+    "@vercel/postgres": "^0.8.1"
+  },
+  "devDependencies": {
+    "vercel": "latest"
+  }
+}

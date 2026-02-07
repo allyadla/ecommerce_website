@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin Pesanan — Pet Paw</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    h2 { margin: 0 0 10px 0; display: inline-block; }
+    .header-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 8px; font-size: 14px; }
+    th { background: #f2f2f2; }
+    .btn { 
+      padding: 6px 12px; 
+      cursor: pointer; 
+      border: none; 
+      border-radius: 4px; 
+      font-size: 13px; 
+    }
+    .btn-back { background: #555; color: white; }
+    .btn-delivery { 
+      background: #28a745; 
+      color: white; 
+      font-weight: bold; 
+    }
+    .btn-delivery:hover { background: #218838; }
+    select.status-select, input.delivery-input { font-size: 13px; padding: 4px; }
+    pre { white-space: pre-wrap; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <div class="header-container">
+    <div>
+      <button class="btn btn-back" onclick="window.location.href='loginadmin_dashboard.html'">
+        ← Kembali ke Dashboard
+      </button>
+      <h2>Daftar Pesanan — Pet Paw</h2>
+    </div>
+
+    <!-- TOMbol yang kamu cari - diletakkan di sini -->
+    <button class="btn btn-delivery" onclick="openDeliverySchedule()">
+      + Tambah / Kelola Jadwal Pengiriman
+    </button>
+  </div>
+
+  <p>Lihat dan kelola semua pesanan yang masuk dari checkout keranjang.</p>
+
+  <table id="ordersTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Waktu</th>
+        <th>Nama</th>
+        <th>HP</th>
+        <th>Total</th>
+        <th>Status</th>
+        <th>Jadwal Kirim</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="ordersBody">
+  <tr><td colspan="8">Memuat data...</td></tr>
+</tbody>
+
+
+  <!-- area detail pesanan -->
+  <h3 style="margin-top:25px;">Detail Pesanan</h3>
+  <div id="orderDetail">
+    <p>Pilih tombol <strong>Detail</strong> pada salah satu pesanan.</p>
+  </div>
+
+  <!-- ====================== -->
+  <!--       MODAL PENGIRIMAN       -->
+  <!-- ====================== -->
+  <div id="deliveryScheduleModal" class="screen" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:1000; justify-content:center; align-items:center;">
+    <div style="background:white; padding:25px; border-radius:8px; width:90%; max-width:500px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h3>Penjadwalan Pengiriman</h3>
+        <button onclick="closeDeliverySchedule()" style="font-size:24px; border:none; background:none; cursor:pointer;">×</button>
+      </div>
+      
+      <label for="deliveryDate">Tanggal Pengiriman:</label>
+      <input id="deliveryDate" type="date" style="width:100%; padding:8px; margin:8px 0 15px 0;">
+
+      <label for="deliveryTime">Waktu Pengiriman (opsional):</label>
+      <input id="deliveryTime" type="time" style="width:100%; padding:8px; margin:8px 0 15px 0;">
+
+      <label for="deliveryAddress">Alamat Pengiriman (jika berbeda):</label>
+      <textarea id="deliveryAddress" rows="3" style="width:100%; padding:8px; margin:8px 0 20px 0;"></textarea>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button onclick="closeDeliverySchedule()" style="padding:8px 16px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer;">Batal</button>
+        <button onclick="saveDeliverySchedule()" style="padding:8px 16px; background:#28a745; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">Simpan Jadwal</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function formatRupiah(n){
+  n = Number(n || 0);
+  return 'Rp' + n.toLocaleString('id-ID');
+}
+
+let ORDERS = [];
+
+// Ambil data pesanan dari API
+function loadOrders(){
+  const tbody = document.getElementById('ordersBody');
+  tbody.innerHTML = '<tr><td colspan="8">Memuat data...</td></tr>';
+
+  fetch('api/get_orders.php')
+    .then(r => r.json())
+    .then(data => {
+      if (!Array.isArray(data)) {
+        console.error('API error:', data);
+        tbody.innerHTML = '<tr><td colspan="8">Gagal memuat data pesanan.</td></tr>';
+        return;
+      }
+      ORDERS = data;
+      renderOrders();
+    })
+    .catch(err => {
+      console.error(err);
+      tbody.innerHTML = '<tr><td colspan="8">Terjadi error saat mengambil data.</td></tr>';
+    });
+}
+
+// Render data ke tabel
+// Render data ke tabel
+function renderOrders(){
+  const tbody = document.getElementById('ordersBody');
+  if (!ORDERS.length) {
+    tbody.innerHTML = '<tr><td colspan="8">Belum ada pesanan.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = '';
+  ORDERS.forEach(o => {
+    const tr = document.createElement('tr');
+
+    // Jadwal kirim
+    const jadwal = (o.delivery_date && o.delivery_date !== '0000-00-00') 
+      ? o.delivery_date 
+      : '-';
+
+    tr.innerHTML = `
+      <td>${o.id}</td>
+      <td>${o.created_at || '-'}</td>
+      <td>${o.name || '-'}</td>
+      <td>${o.phone || '-'}</td>
+      <td>${formatRupiah(o.total)}</td>
+      <td>${o.status || 'pending'}</td>
+      <td>${jadwal}</td>  <!-- Tampilkan tanggal kirim -->
+      <td>
+        <button class="btn" onclick="showDetail(${o.id})">Detail</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+
+// Tampilkan detail di panel bawah
+// Tampilkan detail di panel bawah
+function showDetail(id){
+  const o = ORDERS.find(x => String(x.id) === String(id));
+  const box = document.getElementById('orderDetail');
+
+  if (!o) {
+    box.innerHTML = '<p>Pesanan tidak ditemukan.</p>';
+    return;
+  }
+
+  // items_json / items berisi detail keranjang dalam bentuk JSON
+  let items = [];
+  try {
+    const raw = o.items_json || o.items || '[]';
+    items = JSON.parse(raw);
+  } catch(e){
+    console.warn('Gagal parse items JSON:', e);
+  }
+
+  let html = `
+    <p><strong>ID:</strong> ${o.id}</p>
+    <p><strong>Waktu:</strong> ${o.created_at || '-'}</p>
+    <p><strong>Nama:</strong> ${o.name || '-'}</p>
+    <p><strong>HP:</strong> ${o.phone || '-'}</p>
+    <p><strong>Alamat:</strong> ${o.address || '-'}</p>
+    <p><strong>Total:</strong> ${formatRupiah(o.total)}</p>
+    <p><strong>Status:</strong> ${o.status || 'pending'}</p>
+    <p><strong>Jadwal Kirim:</strong> ${o.delivery_date ? o.delivery_date : '-'}</p> <!-- Menambahkan tanggal kirim -->
+    <h4>Item Pesanan:</h4>
+  `;
+
+  if (!items.length) {
+    html += '<p>(Detail item tidak tersedia)</p>';
+  } else {
+    html += '<ul>';
+    items.forEach(it => {
+      const title = it.title || it.name || '-';
+      const qty   = it.qty || it.quantity || 1;
+      const price = it.price || 0;
+      html += `<li>${title} ×${qty} — ${formatRupiah(price * qty)}</li>`;
+    });
+    html += '</ul>';
+  }
+
+  box.innerHTML = html;
+}
+
+// ==============================
+//   MODAL JADWAL PENGIRIMAN
+// ==============================
+function openDeliverySchedule() {
+  document.getElementById('deliveryScheduleModal').style.display = 'flex';
+}
+
+function closeDeliverySchedule() {
+  document.getElementById('deliveryScheduleModal').style.display = 'none';
+}
+
+function saveDeliverySchedule() {
+  const date = document.getElementById('deliveryDate').value;
+  const time = document.getElementById('deliveryTime').value;
+  const address = document.getElementById('deliveryAddress').value.trim();
+
+  if (!date) {
+    alert('Tanggal pengiriman wajib diisi!');
+    return;
+  }
+
+  // Sementara: simpan di localStorage (bisa kamu ganti jadi simpan ke DB)
+  let schedules = JSON.parse(localStorage.getItem('pp_delivery_schedules') || '[]');
+  schedules.push({
+    date: date,
+    time: time || '-',
+    address: address || '(sama dengan alamat pesanan)',
+    created: new Date().toISOString()
+  });
+  localStorage.setItem('pp_delivery_schedules', JSON.stringify(schedules));
+
+  alert(
+    'Jadwal pengiriman berhasil disimpan!\n\n' +
+    'Tanggal: ' + date + '\n' +
+    'Waktu: '   + (time || '-') + '\n' +
+    'Alamat: '  + (address || 'Menggunakan alamat default pesanan')
+  );
+
+  closeDeliverySchedule();
+}
+
+// Load data saat halaman siap
+document.addEventListener("DOMContentLoaded", loadOrders);
+</script>
+
+
+</body>
+</html>
